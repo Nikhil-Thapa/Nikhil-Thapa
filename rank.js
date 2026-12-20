@@ -25,12 +25,12 @@
   const DEFAULT_WALLET = ["hsbc-red", "hase-mmpower", "sc-smart", "boc-cheers", "icbc-dual", "citic-motion", "amex-explorer"];
 
   const SHOPS = [
-    { id: "uniqlo", name: "UNIQLO", local: "優衣庫", area: "Causeway Bay", category: "clothes", channel: "instore", merchant: "uniqlo" },
-    { id: "parknshop", name: "PARKnSHOP", local: "百佳", area: "Taikoo", category: "groceries", channel: "instore", merchant: "parknshop" },
-    { id: "mcl", name: "MCL Cinemas", local: "MCL 院線", area: "Festival Walk", category: "tickets", channel: "instore", merchant: "mcl" },
+    { id: "uniqlo", name: "UNIQLO", local: "優衣庫", area: "Causeway Bay", category: "clothes", channel: "instore", merchant: "uniqlo", lat: 22.27832, lng: 114.18217 },
+    { id: "parknshop", name: "PARKnSHOP", local: "百佳", area: "Taikoo", category: "groceries", channel: "instore", merchant: "parknshop", lat: 22.28735, lng: 114.21705 },
+    { id: "mcl", name: "MCL Cinemas", local: "MCL 院線", area: "Festival Walk", category: "tickets", channel: "instore", merchant: "mcl", lat: 22.33715, lng: 114.17455 },
     { id: "hktvmall", name: "HKTVmall", local: "香港電視購物", area: "Online checkout", category: "online", channel: "online", merchant: "hktvmall" },
-    { id: "cafe", name: "Cafe de Coral", local: "大家樂", area: "Mong Kok", category: "dining", channel: "instore", merchant: "cafe-de-coral" },
-    { id: "wellcome", name: "Wellcome", local: "惠康", area: "Central", category: "groceries", channel: "instore", merchant: "wellcome" },
+    { id: "cafe", name: "Cafe de Coral", local: "大家樂", area: "Mong Kok", category: "dining", channel: "instore", merchant: "cafe-de-coral", lat: 22.31935, lng: 114.16945 },
+    { id: "wellcome", name: "Wellcome", local: "惠康", area: "Central", category: "groceries", channel: "instore", merchant: "wellcome", lat: 22.28185, lng: 114.15595 },
   ];
 
   function money(n) {

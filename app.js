@@ -1,5 +1,7 @@
 (function () {
   const R = window.CardRank;
+  const L = window.StoreLocate;
+  const P = window.PlainBonus;
   const state = {
     tab: "home",
     screen: "home",
@@ -11,12 +13,66 @@
     amount: 500,
     detailId: null,
     result: null,
+    locStatus: "idle",
+    matchedShopId: null,
+    matchedMeters: null,
+    locationAsked: false,
+    showStoreList: false,
   };
 
   const app = document.getElementById("app");
 
   function shopById(id) { return R.SHOPS.find((s) => s.id === id); }
   function cardById(id) { return R.CARDS.find((c) => c.id === id); }
+
+  function openShop(shop) {
+    state.shop = shop;
+    state.channel = shop.channel;
+    state.category = shop.category;
+    state.amount = shop.id === "mcl" ? 800 : 500;
+    state.screen = "purchase";
+    render();
+  }
+
+  function requestLocation() {
+    state.locationAsked = true;
+    if (!navigator.geolocation) {
+      state.locStatus = "unavailable";
+      state.matchedShopId = null;
+      state.matchedMeters = null;
+      render();
+      return;
+    }
+    state.locStatus = "asking";
+    state.matchedShopId = null;
+    state.matchedMeters = null;
+    render();
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const match = L.nearestStore(pos.coords.latitude, pos.coords.longitude, R.SHOPS);
+        if (match) {
+          state.locStatus = "matched";
+          state.matchedShopId = match.shop.id;
+          state.matchedMeters = Math.round(match.meters);
+          state.showStoreList = false;
+        } else {
+          state.locStatus = "nomatch";
+          state.matchedShopId = null;
+          state.matchedMeters = null;
+          state.showStoreList = true;
+        }
+        render();
+      },
+      (err) => {
+        state.locStatus = err && err.code === 1 ? "denied" : "unavailable";
+        state.matchedShopId = null;
+        state.matchedMeters = null;
+        state.showStoreList = true;
+        render();
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+  }
 
   function purchase() {
     return {
@@ -40,21 +96,58 @@
     bind();
   }
 
-  function homeView() {
-    const q = state.query.trim().toLowerCase();
-    const shops = R.SHOPS.filter((s) => !q || (s.name + " " + s.local + " " + s.category).toLowerCase().includes(q));
+  function shopButton(s) {
     return `
-      <p class="kicker">HONG KONG · SNAPSHOT WALLET</p>
-      <h1>Which card for this purchase?</h1>
-      <p class="lead">Search or pick a shop. Ranking uses the reviewed rules checked on 20 Dec 2026.</p>
-      <input class="search" id="search" placeholder="Search UNIQLO, cinema, HKTVmall" value="${escapeAttr(state.query)}">
-      <p class="kicker">NEARBY AND RECENT</p>
-      ${shops.map((s) => `
         <button class="shop" data-shop="${s.id}">
           <span class="avatar" style="background:${colorFor(s.id)}">${s.name[0]}</span>
           <span class="grow"><span class="name">${s.name} · ${s.local}</span><span class="sub">${s.area} · ${labelCat(s.category)}</span></span>
           <span class="pill">${s.channel === "online" ? "Online" : "In store"}</span>
-        </button>`).join("") || `<p class="note">No sample shop matches that search.</p>`}
+        </button>`;
+  }
+
+  function locationPanel() {
+    if (state.locStatus === "asking") {
+      return `<section class="loc"><p class="kicker">LOCATION</p><p class="name">Checking your location</p><p class="sub">Matching the nearest prototype Hong Kong store.</p></section>`;
+    }
+    if (state.locStatus === "matched") {
+      const s = shopById(state.matchedShopId);
+      return `<section class="loc"><p class="kicker">STORE IDENTIFIED</p>
+        <p class="name">${s.name} · ${s.local}</p>
+        <p class="sub">${s.area} · about ${state.matchedMeters} m from this prototype pin</p>
+        <p class="note">Prototype match from a small local store list. This is not a live maps lookup.</p>
+        <button class="primary" data-continue-shop="${s.id}">Continue with this store</button>
+        <button class="ghost ghost-wide" data-show-list="1">Not this shop</button>
+      </section>`;
+    }
+    const reason = state.locStatus === "denied"
+      ? "Location permission was denied. Pick a common Hong Kong store instead."
+      : state.locStatus === "unavailable"
+        ? "Location is unavailable. Pick a common Hong Kong store instead."
+        : state.locStatus === "nomatch"
+          ? "No prototype store is close enough. Pick a common Hong Kong store instead."
+          : "Allow location to match a nearby store, or pick from the list.";
+    return `<section class="loc"><p class="kicker">LOCATION</p><p class="sub">${reason}</p>
+      <button class="ghost ghost-wide" data-locate="1">Use my location</button>
+    </section>`;
+  }
+
+  function homeView() {
+    const q = state.query.trim().toLowerCase();
+    const matched = state.locStatus === "matched" && !state.showStoreList && !q;
+    const shops = R.SHOPS.filter((s) => {
+      if (matched && s.channel !== "online") return false;
+      return !q || (s.name + " " + s.local + " " + s.category).toLowerCase().includes(q);
+    });
+    const listLabel = matched ? "ONLINE · NO GPS NEEDED" : "COMMON HONG KONG STORES · PROTOTYPE DATA";
+    return `
+      <p class="kicker">HONG KONG · SNAPSHOT WALLET</p>
+      <h1>Which card for this purchase?</h1>
+      <p class="lead">Use location to match a store, or search and pick a shop. Ranking uses the reviewed rules checked on 20 Dec 2026.</p>
+      ${locationPanel()}
+      <input class="search" id="search" placeholder="Search UNIQLO, cinema, HKTVmall" value="${escapeAttr(state.query)}">
+      <p class="kicker">${listLabel}</p>
+      ${matched ? "" : `<p class="note">Prototype store list with sample coordinates. Not a live Hong Kong merchant directory.</p>`}
+      ${shops.map(shopButton).join("") || `<p class="note">No sample shop matches that search.</p>`}
     `;
   }
 
@@ -85,27 +178,28 @@
     if (!state.wallet.length) return emptyView();
     const ranked = state.result;
     const best = ranked.best;
+    const next = ranked.rankable[1];
+    const buy = purchase();
     const lead = ranked.unsettled
-      ? `<div class="warn">A card with two published rates could beat the top single rate. Both figures are shown so you can decide.</div>`
+      ? `<div class="warn">A card with two official figures could pay more than the top card. Both figures are shown. You should choose.</div>`
       : "";
     return `
-      <div class="row"><button class="back" data-go="purchase">‹</button><div><p class="kicker">BEST CARD · SNAPSHOT RANKING</p><h1>${state.shop.name}</h1></div></div>
+      <div class="row"><button class="back" data-go="purchase">‹</button><div><p class="kicker">BEST CARD</p><h1>${state.shop.name}</h1></div></div>
       <p class="meta">${state.channel === "online" ? "Online" : "In store"} · ${labelCat(state.category)} · HK$${Number(state.amount).toFixed(0)}</p>
-      <p class="meta">Checked ${ranked.checked}. Conditional rates are labeled. Conflicting official figures are both shown.</p>
+      <p class="meta">Checked ${ranked.checked}. If two official figures conflict, both are shown.</p>
       ${lead}
-      ${best ? `<button class="rank-card best" data-detail="${best.card.id}"><span class="grow"><span class="sub">1 · BEST SINGLE RATE IN WALLET</span><h2>${best.card.name}</h2><div class="value">${best.headline}</div><p class="note">${best.detail}</p>${best.conditions.map((c) => `<p class="note">${c}</p>`).join("")}</span></button>` : `<div class="warn">No single HKD rate can be ranked for this wallet.</div>`}
+      ${best ? `<button class="rank-card best" data-detail="${best.card.id}"><span class="grow"><span class="sub">BEST CARD IN YOUR WALLET</span><h2>${best.card.name}</h2><div class="bonus">${P.bonusLine(best)}</div><p class="better">${P.betterThanNext(best, next)}</p><p class="note">${P.reasonLine(best, buy)}</p>${P.milesNote(best) ? `<p class="note">${P.milesNote(best)}</p>` : ""}${best.conditions.map((c) => `<p class="note">${c}</p>`).join("")}</span></button>` : `<div class="warn">No single cash figure can be ranked for this wallet.</div>`}
       <p class="kicker">OTHER CARDS</p>
-      ${ranked.rankable.slice(1).map((r, i) => rankRow(r, i + 2)).join("")}
-      ${ranked.conflicts.length ? `<p class="kicker">TWO PUBLISHED RATES · YOU DECIDE</p>${ranked.conflicts.map((r) => rankRow(r, "·")).join("")}` : ""}
-      ${ranked.milesOnly.length ? `<p class="kicker">MILES · NOT CONVERTED TO CASH</p>${ranked.milesOnly.map((r) => rankRow(r, "·")).join("")}` : ""}
+      ${ranked.rankable.slice(1).map((r, i) => rankRow(r, i + 2, buy)).join("")}
+      ${ranked.conflicts.length ? `<p class="kicker">TWO OFFICIAL FIGURES · YOU CHOOSE</p>${ranked.conflicts.map((r) => rankRow(r, "·", buy)).join("")}` : ""}
+      ${ranked.milesOnly.length ? `<p class="kicker">MILES · NOT CASH</p>${ranked.milesOnly.map((r) => rankRow(r, "·", buy)).join("")}` : ""}
     `;
   }
 
-  function rankRow(r, n) {
+  function rankRow(r, n, buy) {
     return `<button class="rank-card" data-detail="${r.card.id}">
       <span class="avatar" style="background:${r.card.color}">${r.card.short}</span>
-      <span class="grow"><span class="name">${n} ${r.card.name}</span><span class="sub">${r.detail}</span>${r.conditions && r.conditions[0] ? `<span class="sub">${r.conditions[0]}</span>` : ""}</span>
-      <span class="value">${r.headline}</span>
+      <span class="grow"><span class="name">${n} ${r.card.name}</span><span class="bonus-small">${P.bonusLine(r)}</span><span class="sub">${P.reasonLine(r, buy)}</span>${P.conflictNote(r) ? `<span class="sub">${P.conflictNote(r)}</span>` : ""}${P.milesNote(r) ? `<span class="sub">${P.milesNote(r)}</span>` : ""}</span>
     </button>`;
   }
 
@@ -141,7 +235,7 @@
       <div class="row"><button class="back" data-go="${state.tab === "wallet" ? "wallet" : (state.result ? "result" : "home")}">‹</button><div><p class="kicker">CARD DETAIL · SNAPSHOT</p><h1>${c.short}</h1></div></div>
       <div class="plastic" style="background:${c.color}"><div>${c.issuer} · ${c.network}</div><h2>${c.name}</h2><div class="num">···· ${c.last4}</div></div>
       ${c.note ? `<div class="warn">${c.note}</div>` : ""}
-      ${sample ? `<section class="panel"><p class="kicker">THIS PURCHASE</p><p class="name">${sample.headline}</p><p class="sub">${sample.detail}</p>${list(sample.conditions)}${list(sample.notes)}</section>` : `<p class="note">Pick a shop to see the rate for a purchase. Rules were checked on 20 Dec 2026.</p>`}
+      ${sample ? `<section class="panel"><p class="kicker">THIS PURCHASE</p><p class="name">${P.bonusLine(Object.assign({ card: c }, sample))}</p><p class="sub">${P.reasonLine(Object.assign({ card: c }, sample), purchase())}</p>${P.conflictNote(sample) ? `<p class="sub">${P.conflictNote(sample)}</p>` : ""}${P.milesNote(sample) ? `<p class="sub">${P.milesNote(sample)}</p>` : ""}${list(sample.conditions)}${list(sample.notes)}</section>` : `<p class="note">Pick a shop to see the rate for a purchase. Rules were checked on 20 Dec 2026.</p>`}
       <button class="primary" data-${held ? "remove" : "add"}="${c.id}">${held ? "Remove from wallet" : "Add to wallet"}</button>
     `;
   }
@@ -173,11 +267,14 @@
     const amount = document.getElementById("amount");
     if (amount) amount.addEventListener("input", (e) => { state.amount = e.target.value; });
     app.querySelectorAll("[data-shop]").forEach((btn) => btn.addEventListener("click", () => {
-      state.shop = shopById(btn.dataset.shop);
-      state.channel = state.shop.channel;
-      state.category = state.shop.category;
-      state.amount = state.shop.id === "mcl" ? 800 : 500;
-      state.screen = "purchase";
+      openShop(shopById(btn.dataset.shop));
+    }));
+    app.querySelectorAll("[data-continue-shop]").forEach((btn) => btn.addEventListener("click", () => {
+      openShop(shopById(btn.dataset.continueShop));
+    }));
+    app.querySelectorAll("[data-locate]").forEach((btn) => btn.addEventListener("click", () => { requestLocation(); }));
+    app.querySelectorAll("[data-show-list]").forEach((btn) => btn.addEventListener("click", () => {
+      state.showStoreList = true;
       render();
     }));
     app.querySelectorAll("[data-channel]").forEach((btn) => btn.addEventListener("click", () => { state.channel = btn.dataset.channel; render(); }));
@@ -208,4 +305,5 @@
   }));
 
   render();
+  requestLocation();
 })();
