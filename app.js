@@ -1,0 +1,211 @@
+(function () {
+  const R = window.CardRank;
+  const state = {
+    tab: "home",
+    screen: "home",
+    query: "",
+    wallet: R.DEFAULT_WALLET.slice(),
+    shop: null,
+    channel: "instore",
+    category: "clothes",
+    amount: 500,
+    detailId: null,
+    result: null,
+  };
+
+  const app = document.getElementById("app");
+
+  function shopById(id) { return R.SHOPS.find((s) => s.id === id); }
+  function cardById(id) { return R.CARDS.find((c) => c.id === id); }
+
+  function purchase() {
+    return {
+      merchant: state.shop.merchant,
+      category: state.category,
+      channel: state.channel,
+      amount: Number(state.amount) || 0,
+    };
+  }
+
+  function render() {
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.tab === state.tab);
+    });
+    if (state.screen === "home") app.innerHTML = homeView();
+    else if (state.screen === "purchase") app.innerHTML = purchaseView();
+    else if (state.screen === "result") app.innerHTML = resultView();
+    else if (state.screen === "wallet") app.innerHTML = walletView();
+    else if (state.screen === "detail") app.innerHTML = detailView();
+    else if (state.screen === "empty") app.innerHTML = emptyView();
+    bind();
+  }
+
+  function homeView() {
+    const q = state.query.trim().toLowerCase();
+    const shops = R.SHOPS.filter((s) => !q || (s.name + " " + s.local + " " + s.category).toLowerCase().includes(q));
+    return `
+      <p class="kicker">HONG KONG · SNAPSHOT WALLET</p>
+      <h1>Which card for this purchase?</h1>
+      <p class="lead">Search or pick a shop. Ranking uses the reviewed rules checked on 20 Dec 2026.</p>
+      <input class="search" id="search" placeholder="Search UNIQLO, cinema, HKTVmall" value="${escapeAttr(state.query)}">
+      <p class="kicker">NEARBY AND RECENT</p>
+      ${shops.map((s) => `
+        <button class="shop" data-shop="${s.id}">
+          <span class="avatar" style="background:${colorFor(s.id)}">${s.name[0]}</span>
+          <span class="grow"><span class="name">${s.name} · ${s.local}</span><span class="sub">${s.area} · ${labelCat(s.category)}</span></span>
+          <span class="pill">${s.channel === "online" ? "Online" : "In store"}</span>
+        </button>`).join("") || `<p class="note">No sample shop matches that search.</p>`}
+    `;
+  }
+
+  function purchaseView() {
+    const s = state.shop;
+    return `
+      <div class="row"><button class="back" data-go="home">‹</button><div><p class="kicker">PURCHASE</p><h1>${s.name}</h1></div></div>
+      <section class="panel"><p class="kicker">WHERE</p>
+        <div class="segment">
+          <button data-channel="instore" class="${state.channel === "instore" ? "on" : ""}">In store</button>
+          <button data-channel="online" class="${state.channel === "online" ? "on" : ""}">Online</button>
+        </div>
+      </section>
+      <section class="panel"><p class="kicker">CATEGORY</p>
+        <div class="chips">
+          ${["clothes","food","tickets","groceries","dining","online","general"].map((c) => `<button class="chip ${state.category === c ? "on" : ""}" data-category="${c}">${labelCat(c)}</button>`).join("")}
+        </div>
+      </section>
+      <section class="panel"><p class="kicker">AMOUNT (OPTIONAL)</p>
+        <input class="amount" id="amount" inputmode="decimal" value="${escapeAttr(String(state.amount))}">
+        <p class="sub">${s.area} · ${state.channel === "online" ? "Online" : "Local store"}</p>
+      </section>
+      <button class="primary" data-rank="1">See best card</button>
+    `;
+  }
+
+  function resultView() {
+    if (!state.wallet.length) return emptyView();
+    const ranked = state.result;
+    const best = ranked.best;
+    const lead = ranked.unsettled
+      ? `<div class="warn">A card with two published rates could beat the top single rate. Both figures are shown so you can decide.</div>`
+      : "";
+    return `
+      <div class="row"><button class="back" data-go="purchase">‹</button><div><p class="kicker">BEST CARD · SNAPSHOT RANKING</p><h1>${state.shop.name}</h1></div></div>
+      <p class="meta">${state.channel === "online" ? "Online" : "In store"} · ${labelCat(state.category)} · HK$${Number(state.amount).toFixed(0)}</p>
+      <p class="meta">Checked ${ranked.checked}. Conditional rates are labeled. Conflicting official figures are both shown.</p>
+      ${lead}
+      ${best ? `<button class="rank-card best" data-detail="${best.card.id}"><span class="grow"><span class="sub">1 · BEST SINGLE RATE IN WALLET</span><h2>${best.card.name}</h2><div class="value">${best.headline}</div><p class="note">${best.detail}</p>${best.conditions.map((c) => `<p class="note">${c}</p>`).join("")}</span></button>` : `<div class="warn">No single HKD rate can be ranked for this wallet.</div>`}
+      <p class="kicker">OTHER CARDS</p>
+      ${ranked.rankable.slice(1).map((r, i) => rankRow(r, i + 2)).join("")}
+      ${ranked.conflicts.length ? `<p class="kicker">TWO PUBLISHED RATES · YOU DECIDE</p>${ranked.conflicts.map((r) => rankRow(r, "·")).join("")}` : ""}
+      ${ranked.milesOnly.length ? `<p class="kicker">MILES · NOT CONVERTED TO CASH</p>${ranked.milesOnly.map((r) => rankRow(r, "·")).join("")}` : ""}
+    `;
+  }
+
+  function rankRow(r, n) {
+    return `<button class="rank-card" data-detail="${r.card.id}">
+      <span class="avatar" style="background:${r.card.color}">${r.card.short}</span>
+      <span class="grow"><span class="name">${n} ${r.card.name}</span><span class="sub">${r.detail}</span>${r.conditions && r.conditions[0] ? `<span class="sub">${r.conditions[0]}</span>` : ""}</span>
+      <span class="value">${r.headline}</span>
+    </button>`;
+  }
+
+  function walletView() {
+    const held = state.wallet.map(cardById);
+    const available = R.CARDS.filter((c) => !state.wallet.includes(c.id));
+    return `
+      <p class="kicker">YOUR WALLET</p>
+      <h1>Cards you hold</h1>
+      <p class="lead">Add or remove cards. Ranking only uses this list.</p>
+      <p class="kicker">IN WALLET</p>
+      ${held.map((c) => walletRow(c, true)).join("") || `<p class="note">No cards in wallet.</p>`}
+      <p class="kicker">ADD A CHECKED CARD</p>
+      ${available.map((c) => walletRow(c, false)).join("")}
+    `;
+  }
+
+  function walletRow(c, held) {
+    return `<div class="wallet-card">
+      <button class="grow" data-detail="${c.id}" style="border:0;background:transparent;text-align:left;display:flex;gap:12px;align-items:center">
+        <span class="avatar" style="background:${c.color}">${c.short}</span>
+        <span><span class="name">${c.name}</span><span class="sub">${c.network} ···· ${c.last4}</span></span>
+      </button>
+      <button class="${held ? "remove" : "ghost"}" data-${held ? "remove" : "add"}="${c.id}">${held ? "Remove" : "Add"}</button>
+    </div>`;
+  }
+
+  function detailView() {
+    const c = cardById(state.detailId);
+    const held = state.wallet.includes(c.id);
+    const sample = state.shop ? R.rankCard(c.id, purchase(), "2026-12-20") : null;
+    return `
+      <div class="row"><button class="back" data-go="${state.tab === "wallet" ? "wallet" : (state.result ? "result" : "home")}">‹</button><div><p class="kicker">CARD DETAIL · SNAPSHOT</p><h1>${c.short}</h1></div></div>
+      <div class="plastic" style="background:${c.color}"><div>${c.issuer} · ${c.network}</div><h2>${c.name}</h2><div class="num">···· ${c.last4}</div></div>
+      ${c.note ? `<div class="warn">${c.note}</div>` : ""}
+      ${sample ? `<section class="panel"><p class="kicker">THIS PURCHASE</p><p class="name">${sample.headline}</p><p class="sub">${sample.detail}</p>${list(sample.conditions)}${list(sample.notes)}</section>` : `<p class="note">Pick a shop to see the rate for a purchase. Rules were checked on 20 Dec 2026.</p>`}
+      <button class="primary" data-${held ? "remove" : "add"}="${c.id}">${held ? "Remove from wallet" : "Add to wallet"}</button>
+    `;
+  }
+
+  function emptyView() {
+    return `<p class="kicker">RESULT</p><h1>No cards in wallet</h1><p class="lead">Add a card in Wallet, then rank again.</p><button class="primary" data-go="wallet">Open wallet</button>`;
+  }
+
+  function list(items) {
+    if (!items || !items.length) return "";
+    return `<ul class="plain">${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
+  }
+
+  function labelCat(c) {
+    return ({ clothes: "Clothes", food: "Food", tickets: "Tickets", groceries: "Groceries", dining: "Dining", online: "Online shopping", general: "General" })[c] || c;
+  }
+
+  function colorFor(id) {
+    return ({ uniqlo: "#d23b3b", parknshop: "#e07a2f", mcl: "#7a3db8", hktvmall: "#2f6fed", cafe: "#c0392b", wellcome: "#2e8b57" })[id];
+  }
+
+  function escapeAttr(s) {
+    return String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  }
+
+  function bind() {
+    const search = document.getElementById("search");
+    if (search) search.addEventListener("input", (e) => { state.query = e.target.value; render(); const again = document.getElementById("search"); if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); } });
+    const amount = document.getElementById("amount");
+    if (amount) amount.addEventListener("input", (e) => { state.amount = e.target.value; });
+    app.querySelectorAll("[data-shop]").forEach((btn) => btn.addEventListener("click", () => {
+      state.shop = shopById(btn.dataset.shop);
+      state.channel = state.shop.channel;
+      state.category = state.shop.category;
+      state.amount = state.shop.id === "mcl" ? 800 : 500;
+      state.screen = "purchase";
+      render();
+    }));
+    app.querySelectorAll("[data-channel]").forEach((btn) => btn.addEventListener("click", () => { state.channel = btn.dataset.channel; render(); }));
+    app.querySelectorAll("[data-category]").forEach((btn) => btn.addEventListener("click", () => { state.category = btn.dataset.category; render(); }));
+    app.querySelectorAll("[data-rank]").forEach((btn) => btn.addEventListener("click", () => {
+      if (!state.wallet.length) { state.screen = "empty"; render(); return; }
+      state.result = R.rankWallet(state.wallet, purchase(), "2026-12-20");
+      state.screen = "result";
+      state.tab = "home";
+      render();
+    }));
+    app.querySelectorAll("[data-detail]").forEach((btn) => btn.addEventListener("click", () => { state.detailId = btn.dataset.detail; state.screen = "detail"; render(); }));
+    app.querySelectorAll("[data-add]").forEach((btn) => btn.addEventListener("click", () => { if (!state.wallet.includes(btn.dataset.add)) state.wallet.push(btn.dataset.add); render(); }));
+    app.querySelectorAll("[data-remove]").forEach((btn) => btn.addEventListener("click", () => { state.wallet = state.wallet.filter((id) => id !== btn.dataset.remove); if (state.screen === "detail") state.screen = "wallet"; render(); }));
+    app.querySelectorAll("[data-go]").forEach((btn) => btn.addEventListener("click", () => {
+      const go = btn.dataset.go;
+      state.screen = go;
+      if (go === "wallet") state.tab = "wallet";
+      if (go === "home") state.tab = "home";
+      render();
+    }));
+  }
+
+  document.querySelectorAll(".tab").forEach((btn) => btn.addEventListener("click", () => {
+    state.tab = btn.dataset.tab;
+    state.screen = state.tab;
+    render();
+  }));
+
+  render();
+})();
