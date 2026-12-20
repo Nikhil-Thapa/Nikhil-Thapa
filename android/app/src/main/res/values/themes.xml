@@ -2,7 +2,7 @@
 <resources>
     <style name="Theme.WhichCard" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">#123F3C</item>
-        <item name="android:navigationBarColor">#F3F0E8</item>
+        <item name="android:navigationBarColor">#F3EFE6</item>
         <item name="android:windowBackground">@color/app_background</item>
     </style>
 </resources>
