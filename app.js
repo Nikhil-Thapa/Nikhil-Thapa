@@ -1,5 +1,6 @@
 (function () {
   const R = window.CardRank;
+  const L = window.StoreLocate;
   const state = {
     tab: "home",
     screen: "home",
@@ -11,12 +12,66 @@
     amount: 500,
     detailId: null,
     result: null,
+    locStatus: "idle",
+    matchedShopId: null,
+    matchedMeters: null,
+    locationAsked: false,
+    showStoreList: false,
   };
 
   const app = document.getElementById("app");
 
   function shopById(id) { return R.SHOPS.find((s) => s.id === id); }
   function cardById(id) { return R.CARDS.find((c) => c.id === id); }
+
+  function openShop(shop) {
+    state.shop = shop;
+    state.channel = shop.channel;
+    state.category = shop.category;
+    state.amount = shop.id === "mcl" ? 800 : 500;
+    state.screen = "purchase";
+    render();
+  }
+
+  function requestLocation() {
+    state.locationAsked = true;
+    if (!navigator.geolocation) {
+      state.locStatus = "unavailable";
+      state.matchedShopId = null;
+      state.matchedMeters = null;
+      render();
+      return;
+    }
+    state.locStatus = "asking";
+    state.matchedShopId = null;
+    state.matchedMeters = null;
+    render();
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const match = L.nearestStore(pos.coords.latitude, pos.coords.longitude, R.SHOPS);
+        if (match) {
+          state.locStatus = "matched";
+          state.matchedShopId = match.shop.id;
+          state.matchedMeters = Math.round(match.meters);
+          state.showStoreList = false;
+        } else {
+          state.locStatus = "nomatch";
+          state.matchedShopId = null;
+          state.matchedMeters = null;
+          state.showStoreList = true;
+        }
+        render();
+      },
+      (err) => {
+        state.locStatus = err && err.code === 1 ? "denied" : "unavailable";
+        state.matchedShopId = null;
+        state.matchedMeters = null;
+        state.showStoreList = true;
+        render();
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+  }
 
   function purchase() {
     return {
@@ -40,21 +95,58 @@
     bind();
   }
 
-  function homeView() {
-    const q = state.query.trim().toLowerCase();
-    const shops = R.SHOPS.filter((s) => !q || (s.name + " " + s.local + " " + s.category).toLowerCase().includes(q));
+  function shopButton(s) {
     return `
-      <p class="kicker">HONG KONG · SNAPSHOT WALLET</p>
-      <h1>Which card for this purchase?</h1>
-      <p class="lead">Search or pick a shop. Ranking uses the reviewed rules checked on 20 Dec 2026.</p>
-      <input class="search" id="search" placeholder="Search UNIQLO, cinema, HKTVmall" value="${escapeAttr(state.query)}">
-      <p class="kicker">NEARBY AND RECENT</p>
-      ${shops.map((s) => `
         <button class="shop" data-shop="${s.id}">
           <span class="avatar" style="background:${colorFor(s.id)}">${s.name[0]}</span>
           <span class="grow"><span class="name">${s.name} · ${s.local}</span><span class="sub">${s.area} · ${labelCat(s.category)}</span></span>
           <span class="pill">${s.channel === "online" ? "Online" : "In store"}</span>
-        </button>`).join("") || `<p class="note">No sample shop matches that search.</p>`}
+        </button>`;
+  }
+
+  function locationPanel() {
+    if (state.locStatus === "asking") {
+      return `<section class="loc"><p class="kicker">LOCATION</p><p class="name">Checking your location</p><p class="sub">Matching the nearest prototype Hong Kong store.</p></section>`;
+    }
+    if (state.locStatus === "matched") {
+      const s = shopById(state.matchedShopId);
+      return `<section class="loc"><p class="kicker">STORE IDENTIFIED</p>
+        <p class="name">${s.name} · ${s.local}</p>
+        <p class="sub">${s.area} · about ${state.matchedMeters} m from this prototype pin</p>
+        <p class="note">Prototype match from a small local store list. This is not a live maps lookup.</p>
+        <button class="primary" data-continue-shop="${s.id}">Continue with this store</button>
+        <button class="ghost ghost-wide" data-show-list="1">Not this shop</button>
+      </section>`;
+    }
+    const reason = state.locStatus === "denied"
+      ? "Location permission was denied. Pick a common Hong Kong store instead."
+      : state.locStatus === "unavailable"
+        ? "Location is unavailable. Pick a common Hong Kong store instead."
+        : state.locStatus === "nomatch"
+          ? "No prototype store is close enough. Pick a common Hong Kong store instead."
+          : "Allow location to match a nearby store, or pick from the list.";
+    return `<section class="loc"><p class="kicker">LOCATION</p><p class="sub">${reason}</p>
+      <button class="ghost ghost-wide" data-locate="1">Use my location</button>
+    </section>`;
+  }
+
+  function homeView() {
+    const q = state.query.trim().toLowerCase();
+    const matched = state.locStatus === "matched" && !state.showStoreList && !q;
+    const shops = R.SHOPS.filter((s) => {
+      if (matched && s.channel !== "online") return false;
+      return !q || (s.name + " " + s.local + " " + s.category).toLowerCase().includes(q);
+    });
+    const listLabel = matched ? "ONLINE · NO GPS NEEDED" : "COMMON HONG KONG STORES · PROTOTYPE DATA";
+    return `
+      <p class="kicker">HONG KONG · SNAPSHOT WALLET</p>
+      <h1>Which card for this purchase?</h1>
+      <p class="lead">Use location to match a store, or search and pick a shop. Ranking uses the reviewed rules checked on 20 Dec 2026.</p>
+      ${locationPanel()}
+      <input class="search" id="search" placeholder="Search UNIQLO, cinema, HKTVmall" value="${escapeAttr(state.query)}">
+      <p class="kicker">${listLabel}</p>
+      ${matched ? "" : `<p class="note">Prototype store list with sample coordinates. Not a live Hong Kong merchant directory.</p>`}
+      ${shops.map(shopButton).join("") || `<p class="note">No sample shop matches that search.</p>`}
     `;
   }
 
@@ -173,11 +265,14 @@
     const amount = document.getElementById("amount");
     if (amount) amount.addEventListener("input", (e) => { state.amount = e.target.value; });
     app.querySelectorAll("[data-shop]").forEach((btn) => btn.addEventListener("click", () => {
-      state.shop = shopById(btn.dataset.shop);
-      state.channel = state.shop.channel;
-      state.category = state.shop.category;
-      state.amount = state.shop.id === "mcl" ? 800 : 500;
-      state.screen = "purchase";
+      openShop(shopById(btn.dataset.shop));
+    }));
+    app.querySelectorAll("[data-continue-shop]").forEach((btn) => btn.addEventListener("click", () => {
+      openShop(shopById(btn.dataset.continueShop));
+    }));
+    app.querySelectorAll("[data-locate]").forEach((btn) => btn.addEventListener("click", () => { requestLocation(); }));
+    app.querySelectorAll("[data-show-list]").forEach((btn) => btn.addEventListener("click", () => {
+      state.showStoreList = true;
       render();
     }));
     app.querySelectorAll("[data-channel]").forEach((btn) => btn.addEventListener("click", () => { state.channel = btn.dataset.channel; render(); }));
@@ -208,4 +303,5 @@
   }));
 
   render();
+  requestLocation();
 })();

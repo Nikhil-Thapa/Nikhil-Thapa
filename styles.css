@@ -68,6 +68,9 @@ h1 { font-size: 28px; line-height: 1.15; margin: 0 0 8px; }
 .best h2 { margin: 4px 0; font-size: 22px; }
 .value { font-weight: 700; white-space: nowrap; }
 .warn { background: #fff6df; border-radius: 14px; padding: 12px; margin: 10px 0; font-size: 14px; }
+.loc { background: var(--card); border-radius: 16px; padding: 12px; margin: 12px 0; }
+.loc .primary { margin-top: 10px; }
+.ghost-wide { width: 100%; margin-top: 8px; }
 .tabs {
   position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 16px 16px; background: var(--bg);
 }
