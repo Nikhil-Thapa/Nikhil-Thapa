@@ -1,6 +1,7 @@
 (function () {
   const R = window.CardRank;
   const L = window.StoreLocate;
+  const P = window.PlainBonus;
   const state = {
     tab: "home",
     screen: "home",
@@ -177,27 +178,28 @@
     if (!state.wallet.length) return emptyView();
     const ranked = state.result;
     const best = ranked.best;
+    const next = ranked.rankable[1];
+    const buy = purchase();
     const lead = ranked.unsettled
-      ? `<div class="warn">A card with two published rates could beat the top single rate. Both figures are shown so you can decide.</div>`
+      ? `<div class="warn">A card with two official figures could pay more than the top card. Both figures are shown. You should choose.</div>`
       : "";
     return `
-      <div class="row"><button class="back" data-go="purchase">‹</button><div><p class="kicker">BEST CARD · SNAPSHOT RANKING</p><h1>${state.shop.name}</h1></div></div>
+      <div class="row"><button class="back" data-go="purchase">‹</button><div><p class="kicker">BEST CARD</p><h1>${state.shop.name}</h1></div></div>
       <p class="meta">${state.channel === "online" ? "Online" : "In store"} · ${labelCat(state.category)} · HK$${Number(state.amount).toFixed(0)}</p>
-      <p class="meta">Checked ${ranked.checked}. Conditional rates are labeled. Conflicting official figures are both shown.</p>
+      <p class="meta">Checked ${ranked.checked}. If two official figures conflict, both are shown.</p>
       ${lead}
-      ${best ? `<button class="rank-card best" data-detail="${best.card.id}"><span class="grow"><span class="sub">1 · BEST SINGLE RATE IN WALLET</span><h2>${best.card.name}</h2><div class="value">${best.headline}</div><p class="note">${best.detail}</p>${best.conditions.map((c) => `<p class="note">${c}</p>`).join("")}</span></button>` : `<div class="warn">No single HKD rate can be ranked for this wallet.</div>`}
+      ${best ? `<button class="rank-card best" data-detail="${best.card.id}"><span class="grow"><span class="sub">BEST CARD IN YOUR WALLET</span><h2>${best.card.name}</h2><div class="bonus">${P.bonusLine(best)}</div><p class="better">${P.betterThanNext(best, next)}</p><p class="note">${P.reasonLine(best, buy)}</p>${P.milesNote(best) ? `<p class="note">${P.milesNote(best)}</p>` : ""}${best.conditions.map((c) => `<p class="note">${c}</p>`).join("")}</span></button>` : `<div class="warn">No single cash figure can be ranked for this wallet.</div>`}
       <p class="kicker">OTHER CARDS</p>
-      ${ranked.rankable.slice(1).map((r, i) => rankRow(r, i + 2)).join("")}
-      ${ranked.conflicts.length ? `<p class="kicker">TWO PUBLISHED RATES · YOU DECIDE</p>${ranked.conflicts.map((r) => rankRow(r, "·")).join("")}` : ""}
-      ${ranked.milesOnly.length ? `<p class="kicker">MILES · NOT CONVERTED TO CASH</p>${ranked.milesOnly.map((r) => rankRow(r, "·")).join("")}` : ""}
+      ${ranked.rankable.slice(1).map((r, i) => rankRow(r, i + 2, buy)).join("")}
+      ${ranked.conflicts.length ? `<p class="kicker">TWO OFFICIAL FIGURES · YOU CHOOSE</p>${ranked.conflicts.map((r) => rankRow(r, "·", buy)).join("")}` : ""}
+      ${ranked.milesOnly.length ? `<p class="kicker">MILES · NOT CASH</p>${ranked.milesOnly.map((r) => rankRow(r, "·", buy)).join("")}` : ""}
     `;
   }
 
-  function rankRow(r, n) {
+  function rankRow(r, n, buy) {
     return `<button class="rank-card" data-detail="${r.card.id}">
       <span class="avatar" style="background:${r.card.color}">${r.card.short}</span>
-      <span class="grow"><span class="name">${n} ${r.card.name}</span><span class="sub">${r.detail}</span>${r.conditions && r.conditions[0] ? `<span class="sub">${r.conditions[0]}</span>` : ""}</span>
-      <span class="value">${r.headline}</span>
+      <span class="grow"><span class="name">${n} ${r.card.name}</span><span class="bonus-small">${P.bonusLine(r)}</span><span class="sub">${P.reasonLine(r, buy)}</span>${P.conflictNote(r) ? `<span class="sub">${P.conflictNote(r)}</span>` : ""}${P.milesNote(r) ? `<span class="sub">${P.milesNote(r)}</span>` : ""}</span>
     </button>`;
   }
 
@@ -233,7 +235,7 @@
       <div class="row"><button class="back" data-go="${state.tab === "wallet" ? "wallet" : (state.result ? "result" : "home")}">‹</button><div><p class="kicker">CARD DETAIL · SNAPSHOT</p><h1>${c.short}</h1></div></div>
       <div class="plastic" style="background:${c.color}"><div>${c.issuer} · ${c.network}</div><h2>${c.name}</h2><div class="num">···· ${c.last4}</div></div>
       ${c.note ? `<div class="warn">${c.note}</div>` : ""}
-      ${sample ? `<section class="panel"><p class="kicker">THIS PURCHASE</p><p class="name">${sample.headline}</p><p class="sub">${sample.detail}</p>${list(sample.conditions)}${list(sample.notes)}</section>` : `<p class="note">Pick a shop to see the rate for a purchase. Rules were checked on 20 Dec 2026.</p>`}
+      ${sample ? `<section class="panel"><p class="kicker">THIS PURCHASE</p><p class="name">${P.bonusLine(Object.assign({ card: c }, sample))}</p><p class="sub">${P.reasonLine(Object.assign({ card: c }, sample), purchase())}</p>${P.conflictNote(sample) ? `<p class="sub">${P.conflictNote(sample)}</p>` : ""}${P.milesNote(sample) ? `<p class="sub">${P.milesNote(sample)}</p>` : ""}${list(sample.conditions)}${list(sample.notes)}</section>` : `<p class="note">Pick a shop to see the rate for a purchase. Rules were checked on 20 Dec 2026.</p>`}
       <button class="primary" data-${held ? "remove" : "add"}="${c.id}">${held ? "Remove from wallet" : "Add to wallet"}</button>
     `;
   }

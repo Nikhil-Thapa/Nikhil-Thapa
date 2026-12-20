@@ -66,6 +66,9 @@ h1 { font-size: 28px; line-height: 1.15; margin: 0 0 8px; }
 .best { background: #1f7a4d; color: #fff; border-radius: 18px; padding: 16px; }
 .best .sub, .best .note { color: #e5f6ec; }
 .best h2 { margin: 4px 0; font-size: 22px; }
+.bonus { font-size: 24px; font-weight: 700; margin: 8px 0 4px; }
+.better { font-weight: 700; margin: 0 0 8px; }
+.bonus-small { display: block; font-weight: 700; margin-top: 4px; }
 .value { font-weight: 700; white-space: nowrap; }
 .warn { background: #fff6df; border-radius: 14px; padding: 12px; margin: 10px 0; font-size: 14px; }
 .loc { background: var(--card); border-radius: 16px; padding: 12px; margin: 12px 0; }
