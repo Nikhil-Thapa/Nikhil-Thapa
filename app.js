@@ -2,11 +2,33 @@
   const R = window.CardRank;
   const L = window.StoreLocate;
   const P = window.PlainBonus;
+  const WALLET_KEY = "which-card-hk-wallet";
+
+  function loadWallet() {
+    try {
+      const raw = localStorage.getItem(WALLET_KEY);
+      if (!raw) return R.DEFAULT_WALLET.slice();
+      const ids = JSON.parse(raw);
+      if (!Array.isArray(ids)) return R.DEFAULT_WALLET.slice();
+      return ids.filter((id) => R.CARDS.some((c) => c.id === id));
+    } catch (err) {
+      return R.DEFAULT_WALLET.slice();
+    }
+  }
+
+  function saveWallet() {
+    try { localStorage.setItem(WALLET_KEY, JSON.stringify(state.wallet)); } catch (err) {}
+  }
+
+  function isStandalone() {
+    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  }
+
   const state = {
     tab: "home",
     screen: "home",
     query: "",
-    wallet: R.DEFAULT_WALLET.slice(),
+    wallet: loadWallet(),
     shop: null,
     channel: "instore",
     category: "clothes",
@@ -105,6 +127,13 @@
         </button>`;
   }
 
+  function installHint() {
+    if (isStandalone()) return "";
+    return `<section class="install"><p class="kicker">ADD TO HOME SCREEN</p>
+      <p class="sub">On iPhone: Share, then Add to Home Screen. On Android: browser menu, then Install app or Add to Home screen.</p>
+    </section>`;
+  }
+
   function locationPanel() {
     if (state.locStatus === "asking") {
       return `<section class="loc"><p class="kicker">LOCATION</p><p class="name">Checking your location</p><p class="sub">Matching the nearest prototype Hong Kong store.</p></section>`;
@@ -143,6 +172,7 @@
       <p class="kicker">HONG KONG · SNAPSHOT WALLET</p>
       <h1>Which card for this purchase?</h1>
       <p class="lead">Use location to match a store, or search and pick a shop. Ranking uses the reviewed rules checked on 20 Dec 2026.</p>
+      ${installHint()}
       ${locationPanel()}
       <input class="search" id="search" placeholder="Search UNIQLO, cinema, HKTVmall" value="${escapeAttr(state.query)}">
       <p class="kicker">${listLabel}</p>
@@ -287,8 +317,8 @@
       render();
     }));
     app.querySelectorAll("[data-detail]").forEach((btn) => btn.addEventListener("click", () => { state.detailId = btn.dataset.detail; state.screen = "detail"; render(); }));
-    app.querySelectorAll("[data-add]").forEach((btn) => btn.addEventListener("click", () => { if (!state.wallet.includes(btn.dataset.add)) state.wallet.push(btn.dataset.add); render(); }));
-    app.querySelectorAll("[data-remove]").forEach((btn) => btn.addEventListener("click", () => { state.wallet = state.wallet.filter((id) => id !== btn.dataset.remove); if (state.screen === "detail") state.screen = "wallet"; render(); }));
+    app.querySelectorAll("[data-add]").forEach((btn) => btn.addEventListener("click", () => { if (!state.wallet.includes(btn.dataset.add)) state.wallet.push(btn.dataset.add); saveWallet(); render(); }));
+    app.querySelectorAll("[data-remove]").forEach((btn) => btn.addEventListener("click", () => { state.wallet = state.wallet.filter((id) => id !== btn.dataset.remove); saveWallet(); if (state.screen === "detail") state.screen = "wallet"; render(); }));
     app.querySelectorAll("[data-go]").forEach((btn) => btn.addEventListener("click", () => {
       const go = btn.dataset.go;
       state.screen = go;
@@ -303,6 +333,10 @@
     state.screen = state.tab;
     render();
   }));
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
 
   render();
   requestLocation();
