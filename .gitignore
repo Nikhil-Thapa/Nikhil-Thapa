@@ -1,0 +1,10 @@
+android/.gradle/
+android/.idea/
+android/local.properties
+android/**/build/
+android/captures/
+android/*.iml
+android/**/*.iml
+*.apk
+*.ap_
+*.aab
