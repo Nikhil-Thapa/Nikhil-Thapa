@@ -8,15 +8,25 @@
   --banner: #f3e3a3;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: #ddd8cc; color: var(--ink); font-family: "Segoe UI", sans-serif; }
+html, body {
+  margin: 0;
+  background: #ddd8cc;
+  color: var(--ink);
+  font-family: "Segoe UI", sans-serif;
+  min-height: 100%;
+  min-height: 100dvh;
+}
 button, input { font: inherit; }
+button { min-height: 44px; }
 .phone {
   max-width: 430px;
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
   background: var(--bg);
   display: flex;
   flex-direction: column;
+  padding-top: env(safe-area-inset-top);
 }
 .banner {
   background: var(--banner);
@@ -26,6 +36,13 @@ button, input { font: inherit; }
   padding: 8px 12px;
 }
 main { flex: 1; padding: 16px 16px 88px; }
+.install {
+  background: #e7eef2;
+  border-radius: 16px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.install .sub { margin-top: 4px; }
 .kicker { color: var(--muted); font-size: 12px; letter-spacing: 0.04em; margin: 0 0 4px; }
 h1 { font-size: 28px; line-height: 1.15; margin: 0 0 8px; }
 .lead, .meta, .note { color: var(--muted); font-size: 14px; line-height: 1.4; }
@@ -36,6 +53,7 @@ h1 { font-size: 28px; line-height: 1.15; margin: 0 0 8px; }
   padding: 12px 14px;
   background: #fff;
   margin: 12px 0;
+  font-size: 16px;
 }
 .shop, .wallet-card, .rank-card, .panel {
   background: var(--card);
@@ -75,7 +93,9 @@ h1 { font-size: 28px; line-height: 1.15; margin: 0 0 8px; }
 .loc .primary { margin-top: 10px; }
 .ghost-wide { width: 100%; margin-top: 8px; }
 .tabs {
-  position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 16px 16px; background: var(--bg);
+  position: sticky; bottom: 0; display: flex; gap: 8px;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--bg);
 }
 .tab { flex: 1; border: 0; background: transparent; padding: 10px; border-radius: 14px; color: var(--muted); }
 .tab.active { background: #e7eef2; color: var(--ink); }
