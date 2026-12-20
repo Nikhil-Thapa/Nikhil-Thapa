@@ -21,7 +21,9 @@
   }
 
   function isStandalone() {
-    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    return /WhichCardAndroid/.test(navigator.userAgent)
+      || window.matchMedia("(display-mode: standalone)").matches
+      || window.navigator.standalone === true;
   }
 
   const state = {
