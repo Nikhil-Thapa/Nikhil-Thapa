@@ -1,4 +1,4 @@
-const CACHE = "which-card-hk-v1";
+const CACHE = "which-card-hk-v2";
 const ASSETS = [
   "./",
   "./index.html",
