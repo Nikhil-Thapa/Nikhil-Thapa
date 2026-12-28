@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1b3a4b" />
+    <meta
+      name="description"
+      content="Point a phone camera at Cantonese homework and see the characters, English meaning, and a simple example."
+    />
+    <title>Cantonese Homework Helper</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="top">
+        <p class="eyebrow">For K1 and K2 homework</p>
+        <h1>Cantonese helper</h1>
+        <p id="status" class="status" data-testid="status">
+          Point the camera at the page.
+        </p>
+      </header>
+
+      <section class="stage" aria-label="Homework camera">
+        <video
+          id="preview"
+          data-testid="camera-preview"
+          playsinline
+          muted
+          autoplay
+        ></video>
+        <canvas id="grab" hidden></canvas>
+        <div id="scan-frame" class="scan-frame" hidden></div>
+        <div id="start-card" class="start-card">
+          <p class="start-lead">Hold the homework in the camera.</p>
+          <button id="open-camera" data-testid="open-camera" type="button">
+            Open camera
+          </button>
+          <label class="photo-fallback">
+            Or choose a photo
+            <input
+              id="photo-input"
+              data-testid="photo-input"
+              type="file"
+              accept="image/*"
+              capture="environment"
+            />
+          </label>
+        </div>
+      </section>
+
+      <section
+        id="result"
+        class="result"
+        data-testid="result-panel"
+        aria-live="polite"
+      >
+        <p class="hint" id="result-hint">The meaning will show up here.</p>
+        <p id="chars" class="chars" data-testid="result-chars"></p>
+        <p id="jyutping" class="jyutping" data-testid="result-jyutping"></p>
+        <p id="english" class="english" data-testid="result-english"></p>
+        <p id="neural" class="neural" data-testid="result-neural" hidden></p>
+        <div id="example-box" class="example-box" hidden>
+          <p class="example-label">A sentence to try</p>
+          <p id="example-zh" class="example-zh" data-testid="result-example"></p>
+          <p id="example-en" class="example-en"></p>
+        </div>
+        <ul id="word-list" class="word-list"></ul>
+      </section>
+
+      <aside id="setup" class="setup" data-testid="setup-banner">
+        <p id="setup-text">
+          The first time, this page downloads the reading and translation models.
+          After that they stay on the phone and can work offline. Photos never
+          leave the device.
+        </p>
+        <div class="meter" aria-hidden="true">
+          <span id="setup-bar"></span>
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
