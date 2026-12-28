@@ -11,12 +11,12 @@ Android Studio project that installs the Cantonese homework helper on a phone or
 
 The first launch downloads the reading models, about 31 MB. After that, reading stays on the phone.
 
-## Debug APK
+## Release APK
 
 From this folder:
 
 ```
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The release APK is signed with the debug key so it can be installed on a phone. It is written to `app/build/outputs/apk/release/app-release.apk`.
