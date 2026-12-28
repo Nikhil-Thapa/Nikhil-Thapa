@@ -37,46 +37,21 @@ android {
 
 val webRoot = rootProject.projectDir.parentFile
 val distDir = webRoot.resolve("dist")
-val npmCommand = if (System.getProperty("os.name").lowercase().contains("windows")) "npm.cmd" else "npm"
+val bundledWeb = layout.projectDirectory.dir("src/main/assets/www")
 
-fun npmAvailable(): Boolean {
-    return try {
-        val process = ProcessBuilder(npmCommand, "--version")
-            .directory(webRoot)
-            .redirectErrorStream(true)
-            .start()
-        process.waitFor() == 0
-    } catch (_: Exception) {
-        false
-    }
-}
-
-val installWeb by tasks.registering(Exec::class) {
-    workingDir = webRoot
-    commandLine(npmCommand, "install")
-    onlyIf { npmAvailable() && !webRoot.resolve("node_modules").exists() }
-}
-
-val buildWeb by tasks.registering {
-    dependsOn(installWeb)
+val copyWebAssets by tasks.registering {
     doLast {
-        if (npmAvailable()) {
-            exec {
-                workingDir = webRoot
-                commandLine(npmCommand, "run", "build")
+        if (distDir.resolve("index.html").exists()) {
+            copy {
+                from(distDir)
+                into(bundledWeb)
             }
-        } else if (!distDir.resolve("index.html").exists()) {
+        } else if (!bundledWeb.file("index.html").asFile.exists()) {
             throw GradleException(
-                "Build the web app first: in the project folder run npm install && npm run build, then build the Android app again."
+                "The helper files are missing from android/app/src/main/assets/www."
             )
         }
     }
-}
-
-val copyWebAssets by tasks.registering(Sync::class) {
-    dependsOn(buildWeb)
-    from(distDir)
-    into(layout.projectDirectory.dir("src/main/assets/www"))
 }
 
 tasks.named("preBuild") {

@@ -15,13 +15,12 @@ Then open the local address on a phone or tablet. The camera needs HTTPS or loca
 
 ## Install on a phone with Android Studio
 
-1. In this folder, run `npm install` and `npm run build`.
-2. Open the `android` folder in Android Studio.
-3. Connect a phone with USB debugging, or start an emulator.
-4. Run the app.
-5. Allow the camera when asked.
+1. Open the `android` folder in Android Studio.
+2. Connect a phone with USB debugging, or start an emulator.
+3. Run the app.
+4. Allow the camera when asked.
 
-The Android project serves the built helper inside the app, so the live camera can run on the phone.
+The built helper is already inside the Android project, so npm is not needed. The Android app serves that helper inside the app, so the live camera can run on the phone.
 
 ## First download
 
