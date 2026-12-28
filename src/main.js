@@ -1,27 +1,23 @@
 import { explainText, onlyChinese } from "./dictionary.js";
 import { loadOcr, readImage } from "./ocr.js";
-import { loadTranslator } from "./translate.js";
+import { speakRecognition, unlockSpeech } from "./speech.js";
 
 const els = {
   status: document.getElementById("status"),
   preview: document.getElementById("preview"),
   grab: document.getElementById("grab"),
+  freezeFrame: document.getElementById("freeze-frame"),
+  pauseWatch: document.getElementById("pause-watch"),
   scanFrame: document.getElementById("scan-frame"),
   startCard: document.getElementById("start-card"),
   openCamera: document.getElementById("open-camera"),
-  photoInput: document.getElementById("photo-input"),
+  installHint: document.getElementById("install-hint"),
   resultHint: document.getElementById("result-hint"),
   chars: document.getElementById("chars"),
   jyutping: document.getElementById("jyutping"),
   english: document.getElementById("english"),
-  neural: document.getElementById("neural"),
-  exampleBox: document.getElementById("example-box"),
-  exampleZh: document.getElementById("example-zh"),
-  exampleEn: document.getElementById("example-en"),
-  wordList: document.getElementById("word-list"),
-  setup: document.getElementById("setup"),
-  setupText: document.getElementById("setup-text"),
-  setupBar: document.getElementById("setup-bar"),
+  speakNote: document.getElementById("speak-note"),
+  result: document.getElementById("result"),
 };
 
 const state = {
@@ -32,65 +28,31 @@ const state = {
   stableCount: 0,
   shownText: "",
   modelsReady: false,
+  paused: false,
 };
 
 function setStatus(text) {
   els.status.textContent = text;
 }
 
-function setSetup(message, progress, ready = false) {
-  els.setupText.textContent = message;
-  els.setupBar.style.width = `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`;
-  els.setup.classList.toggle("ready", ready);
-}
-
-function onModelProgress(event) {
-  setSetup(event.message, event.progress, event.progress >= 1);
-}
-
 async function prepareModels() {
-  setSetup(
-    "First visit: downloading the reading and translation models. After that they stay on this phone.",
-    0.02,
-  );
-  await loadOcr(onModelProgress);
+  setStatus("Getting the reading model ready…");
+  await loadOcr();
   state.modelsReady = true;
-  setStatus("Watching the page. Hold it steady.");
-  loadTranslator(onModelProgress)
-    .then(() => {
-      setSetup(
-        "Models are on this phone. After this first download, reading and translation can work offline.",
-        1,
-        true,
-      );
-    })
-    .catch((err) => {
-      console.warn(err);
-      setSetup(
-        "The reading model is ready. Sentence translation could not download, so meanings will come from the Cantonese dictionary.",
-        0.85,
-      );
-    });
 }
 
-function showResult(explained, neuralEnglish, displayText) {
+function showResult(explained, displayText) {
   els.resultHint.hidden = true;
   els.chars.textContent = displayText || explained.chinese;
   els.jyutping.textContent = explained.jyutping || "";
-  els.english.textContent =
-    explained.english || neuralEnglish || "Meaning not found yet.";
-  els.neural.hidden = true;
-  els.neural.textContent = "";
-  els.exampleZh.textContent = explained.exampleZh;
-  els.exampleEn.textContent = explained.exampleEn;
-  els.exampleBox.hidden = false;
-  els.wordList.replaceChildren();
+  els.english.textContent = explained.english || "Meaning not found yet.";
 }
 
-async function handleRecognized(rawText, { immediate = false, displayText = "" } = {}) {
+async function handleRecognized(rawText, displayText = "") {
+  if (state.paused) return;
   const chinese = onlyChinese(rawText);
   if (chinese.length < 1) {
-    setStatus("Hold the page steady so the words can be read.");
+    setStatus("Watching the page…");
     return;
   }
   if (chinese === state.lastText) {
@@ -99,20 +61,36 @@ async function handleRecognized(rawText, { immediate = false, displayText = "" }
     state.lastText = chinese;
     state.stableCount = 1;
   }
-  if (!immediate && state.stableCount < 2 && chinese !== state.shownText) {
-    setStatus("Reading… keep the page still.");
+  if (state.stableCount < 2) {
+    setStatus("Reading…");
     return;
   }
   if (chinese === state.shownText) {
-    setStatus("Got it. You can move to the next line.");
+    setStatus("Watching live. Move to the next word when you are ready.");
     return;
   }
 
   const explained = await explainText(chinese, displayText || rawText);
-  if (!explained) return;
+  if (!explained || state.paused) return;
   state.shownText = chinese;
-  showResult(explained, "", displayText);
-  setStatus("Here is what the page says.");
+  showResult(explained, displayText);
+  setStatus("Speaking the characters and the meaning.");
+  speakRecognition(explained.chinese, explained.english).then((spoken) => {
+    if (state.shownText !== chinese) return;
+    if (state.paused) {
+      setStatus("Paused. Take your time with this page.");
+      return;
+    }
+    if (!spoken.cantonese) {
+      els.speakNote.hidden = false;
+      els.speakNote.textContent =
+        "This phone has no Cantonese voice, so the characters were not spoken. Jyutping is shown above. English can still be spoken.";
+    } else {
+      els.speakNote.hidden = true;
+      els.speakNote.textContent = "";
+    }
+    setStatus("Watching live. Move to the next word when you are ready.");
+  });
 }
 
 function grabFrame() {
@@ -130,22 +108,60 @@ function grabFrame() {
   return canvas;
 }
 
+function freezeCamera() {
+  const video = els.preview;
+  const canvas = els.freezeFrame;
+  const width = video.videoWidth;
+  const height = video.videoHeight;
+  if (width && height) {
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").drawImage(video, 0, 0, width, height);
+  }
+  canvas.hidden = false;
+  els.scanFrame.hidden = true;
+  els.preview.pause();
+}
+
+function unfreezeCamera() {
+  els.freezeFrame.hidden = true;
+  if (state.stream) els.scanFrame.hidden = false;
+  els.preview.play().catch(() => {});
+}
+
+function setPaused(paused) {
+  state.paused = paused;
+  els.pauseWatch.hidden = false;
+  els.pauseWatch.textContent = paused ? "Keep watching" : "Pause";
+  els.pauseWatch.setAttribute("aria-pressed", paused ? "true" : "false");
+  if (paused) {
+    freezeCamera();
+    setStatus("Paused. Take your time with this page.");
+  } else {
+    unfreezeCamera();
+    state.lastText = "";
+    state.stableCount = 0;
+    setStatus("Watching live.");
+  }
+}
+
 async function scanOnce() {
-  if (state.busy || !state.modelsReady) return;
+  if (state.paused || state.busy || !state.modelsReady) return;
   const frame = grabFrame();
   if (!frame) return;
   state.busy = true;
   try {
     const result = await readImage(frame);
+    if (state.paused) return;
     const displayText = (result.items || [])
       .map((item) => item.text)
       .filter(Boolean)
       .join("\n");
     console.info("ocr", result.text, result.score);
-    await handleRecognized(result.text, { displayText });
+    await handleRecognized(result.text, displayText);
   } catch (err) {
     console.warn(err);
-    setStatus("Could not read this frame. Try again.");
+    setStatus("Could not read this frame. Still watching.");
   } finally {
     state.busy = false;
   }
@@ -157,12 +173,13 @@ function startScanLoop() {
   const tick = async () => {
     if (!state.scanning) return;
     await scanOnce();
-    setTimeout(tick, 700);
+    setTimeout(tick, 450);
   };
   tick();
 }
 
 async function openCamera() {
+  unlockSpeech();
   els.openCamera.disabled = true;
   setStatus("Opening the camera…");
   try {
@@ -179,42 +196,38 @@ async function openCamera() {
     await els.preview.play();
     els.startCard.hidden = true;
     els.scanFrame.hidden = false;
-    setStatus("Camera is on. Point it at the homework.");
+    els.pauseWatch.hidden = false;
+    setPaused(false);
+    setStatus("Camera is on. Keep it pointed at the homework.");
     await prepareModels();
+    if (!state.paused) setStatus("Watching live.");
     startScanLoop();
   } catch (err) {
     console.warn(err);
     els.openCamera.disabled = false;
-    setStatus("The camera could not open. You can choose a photo instead.");
+    setStatus("The camera could not open.");
   }
 }
 
-async function readPhoto(file) {
-  setStatus("Reading the photo…");
-  try {
-    await prepareModels();
-    const bitmap = await createImageBitmap(file);
-    const result = await readImage(bitmap);
-    state.lastText = "";
-    state.stableCount = 2;
-    const displayText = (result.items || [])
-      .map((item) => item.text)
-      .filter(Boolean)
-      .join("\n");
-    await handleRecognized(result.text, { immediate: true, displayText });
-  } catch (err) {
-    console.warn(err);
-    setStatus("Could not read that photo.");
-  }
+els.result.addEventListener("click", () => {
+  if (!state.shownText) return;
+  speakRecognition(els.chars.textContent.replace(/\s+/g, ""), els.english.textContent);
+});
+
+if (
+  window.matchMedia("(display-mode: standalone)").matches ||
+  window.navigator.standalone
+) {
+  els.installHint.hidden = true;
 }
 
 els.openCamera.addEventListener("click", () => {
   openCamera();
 });
 
-els.photoInput.addEventListener("change", () => {
-  const file = els.photoInput.files?.[0];
-  if (file) readPhoto(file);
+els.pauseWatch.addEventListener("click", () => {
+  if (!state.stream) return;
+  setPaused(!state.paused);
 });
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
