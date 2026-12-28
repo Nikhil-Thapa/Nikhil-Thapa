@@ -1,6 +1,6 @@
 import { explainText, onlyChinese } from "./dictionary.js";
 import { loadOcr, readImage } from "./ocr.js";
-import { loadTranslator, translateChinese } from "./translate.js";
+import { loadTranslator } from "./translate.js";
 
 const els = {
   status: document.getElementById("status"),
@@ -79,25 +79,12 @@ function showResult(explained, neuralEnglish, displayText) {
   els.jyutping.textContent = explained.jyutping || "";
   els.english.textContent =
     explained.english || neuralEnglish || "Meaning not found yet.";
-  if (neuralEnglish && neuralEnglish !== explained.english) {
-    els.neural.hidden = false;
-    els.neural.textContent = `Whole page: ${neuralEnglish}`;
-  } else {
-    els.neural.hidden = true;
-    els.neural.textContent = "";
-  }
+  els.neural.hidden = true;
+  els.neural.textContent = "";
   els.exampleZh.textContent = explained.exampleZh;
   els.exampleEn.textContent = explained.exampleEn;
   els.exampleBox.hidden = false;
   els.wordList.replaceChildren();
-  if (explained.parts.length > 1) {
-    for (const part of explained.parts) {
-      if (!part.english) continue;
-      const item = document.createElement("li");
-      item.textContent = `${part.word}  ${part.english}`;
-      els.wordList.append(item);
-    }
-  }
 }
 
 async function handleRecognized(rawText, { immediate = false, displayText = "" } = {}) {
@@ -121,22 +108,11 @@ async function handleRecognized(rawText, { immediate = false, displayText = "" }
     return;
   }
 
-  const explained = await explainText(chinese);
+  const explained = await explainText(chinese, displayText || rawText);
   if (!explained) return;
   state.shownText = chinese;
   showResult(explained, "", displayText);
   setStatus("Here is what the page says.");
-
-  if (chinese.length >= 2) {
-    try {
-      const translated = await translateChinese(explained.chinese);
-      if (state.shownText === chinese && translated.english) {
-        showResult(explained, translated.english, displayText);
-      }
-    } catch (err) {
-      console.warn(err);
-    }
-  }
 }
 
 function grabFrame() {

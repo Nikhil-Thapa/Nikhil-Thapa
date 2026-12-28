@@ -1,6 +1,6 @@
 # Cantonese Homework Helper
 
-A mobile-first page for a parent helping a K1 or K2 child with Cantonese homework. Open the camera, point it at the page, and the helper shows the Chinese characters, the English meaning, and a simple example sentence.
+A mobile-first page for a parent helping a K1 or K2 child with Cantonese homework. Open the camera, point it at the page, and the helper shows the Chinese characters, a short English meaning the parent can read aloud, and a simple example sentence.
 
 No account is needed.
 

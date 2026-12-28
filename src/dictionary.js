@@ -1,4 +1,5 @@
 import { kidLookup } from "./kid-words.js";
+import { everydayMeaning, explainPage } from "./plain-english.js";
 
 const CJK = /[\u3400-\u9fff]/;
 
@@ -27,16 +28,8 @@ export function toTraditional(text, dict) {
     .join("");
 }
 
-function glossText(entry) {
-  if (!entry?.d?.length) return "";
-  return entry.d[0]
-    .replace(/\(Cantonese\)\s*/g, "")
-    .replace(/\(coll\.\)\s*/g, "")
-    .replace(/\(verb\)\s*/g, "")
-    .replace(/\(dialect\)\s*/g, "")
-    .replace(/\(computing\)[^;]*/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+function glossText(word, dict, entry) {
+  return everydayMeaning(word, dict) || (entry?.d?.[0] || "").split(/[;；]/)[0].trim();
 }
 
 function jyutpingFor(word, dict) {
@@ -69,7 +62,7 @@ export function lookupWord(word, dict) {
   return {
     word: trad,
     jyutping: jyutpingFor(trad, dict),
-    english: glossText(entry),
+    english: glossText(trad, dict, entry),
     exampleZh: "",
     exampleEn: "",
     source: "dict",
@@ -106,7 +99,7 @@ function fallbackExample(word, english) {
   };
 }
 
-export async function explainText(rawText) {
+export async function explainText(rawText, displayText = "") {
   const dict = await loadDictionary();
   const chinese = toTraditional(onlyChinese(rawText), dict);
   if (!chinese) {
@@ -125,25 +118,30 @@ export async function explainText(rawText) {
     };
   });
 
-  const whole = lookupWord(chinese, dict);
-  const english =
-    whole?.english ||
-    parts
-      .map((part) => part.english)
-      .filter(Boolean)
-      .join(" · ");
+  const lines = (displayText || rawText || "")
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter((line) => onlyChinese(line));
+  const english = explainPage(lines.length ? lines : [chinese], dict, {
+    segment,
+    toTraditional,
+    onlyChinese,
+  });
   const jyutping =
-    whole?.jyutping ||
+    lookupWord(chinese, dict)?.jyutping ||
     parts
       .map((part) => part.jyutping || jyutpingFor(part.word, dict))
       .filter(Boolean)
       .join(" ");
 
-  const focus = whole || parts.find((part) => part.exampleZh) || parts[0];
-  const example =
-    focus?.exampleZh
-      ? { exampleZh: focus.exampleZh, exampleEn: focus.exampleEn }
-      : fallbackExample(chinese, english);
+  const focus =
+    parts.find((part) => part.exampleZh && part.word.length > 1) ||
+    parts.find((part) => part.exampleZh) ||
+    lookupWord(chinese, dict) ||
+    parts[0];
+  const example = focus?.exampleZh
+    ? { exampleZh: focus.exampleZh, exampleEn: focus.exampleEn }
+    : fallbackExample(chinese, english.replace(/\.$/, ""));
 
   return {
     chinese,
