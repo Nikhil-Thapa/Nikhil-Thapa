@@ -11,7 +11,6 @@ const els = {
   scanFrame: document.getElementById("scan-frame"),
   startCard: document.getElementById("start-card"),
   openCamera: document.getElementById("open-camera"),
-  installHint: document.getElementById("install-hint"),
   resultHint: document.getElementById("result-hint"),
   chars: document.getElementById("chars"),
   jyutping: document.getElementById("jyutping"),
@@ -213,13 +212,6 @@ els.result.addEventListener("click", () => {
   if (!state.shownText) return;
   speakRecognition(els.chars.textContent.replace(/\s+/g, ""), els.english.textContent);
 });
-
-if (
-  window.matchMedia("(display-mode: standalone)").matches ||
-  window.navigator.standalone
-) {
-  els.installHint.hidden = true;
-}
 
 els.openCamera.addEventListener("click", () => {
   openCamera();

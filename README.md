@@ -4,7 +4,7 @@ A mobile-first page for a parent helping a K1 or K2 child with Cantonese homewor
 
 No account is needed.
 
-## Use
+## Use in a browser
 
 ```bash
 npm install
@@ -13,15 +13,15 @@ npm run dev
 
 Then open the local address on a phone or tablet. The camera needs HTTPS or localhost.
 
-## Install on a phone
+## Install on a phone with Android Studio
 
-1. Open the published HTTPS link in the phone browser.
-2. Add it to the home screen:
-   - iPhone Safari: Share → Add to Home Screen
-   - Android Chrome: menu → Install app or Add to Home screen
-3. Open Cantonese from the home screen. Allow the camera when asked.
+1. In this folder, run `npm install` and `npm run build`.
+2. Open the `android` folder in Android Studio.
+3. Connect a phone with USB debugging, or start an emulator.
+4. Run the app.
+5. Allow the camera when asked.
 
-The first visit still downloads the reading models. After that, the home-screen app can reopen the helper without searching for the link.
+The Android project serves the built helper inside the app, so the live camera can run on the phone.
 
 ## First download
 
